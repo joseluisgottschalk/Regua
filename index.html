@@ -2,6 +2,16 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<script>/*PORTAL-DS:INICIO — acesso pelo Portal Comercial*/(function(){
+var PORTAL_URL="../Comercial/", EXIGE=true;
+var s=null;try{s=JSON.parse(sessionStorage.getItem("portalDS")||"null")}catch(e){}
+if(s&&!(s.exp>Date.now()))s=null;
+window.PORTAL=s;window.PORTAL_REGS=s&&s.regs&&s.regs.length?s.regs:null;window.PORTAL_REPS=s&&s.reps?new Set(s.reps.map(String)):null;
+if(!s&&EXIGE){document.documentElement.style.display="none";try{(window.top!==window?window.top:window).location.replace(PORTAL_URL)}catch(e){location.replace(PORTAL_URL)}throw new Error("Acesse pelo Portal Comercial")}
+var h=document.documentElement;
+if(s&&window.top!==window){h.classList.add("portal");h.setAttribute("data-theme","light")}
+if(s&&!s.admin)h.classList.add("pu");
+})();/*PORTAL-DS:FIM*/</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Avaliação de Representantes</title>
 <style>
@@ -49,6 +59,7 @@ tr.rep:hover td{background:var(--accent-soft)}
 .note{color:var(--muted);font-size:12px;padding:10px 24px 24px;max-width:1100px}
 .sortind{color:var(--accent)}
 </style>
+<style>/*PORTAL-DS*/html.portal{--bg:#f6f4f1;--surface:#fff;--ink:#141414;--ink2:#4b4740;--muted:#7b756c;--line:#e6e0d8;--accent:#9a5918;--accent-soft:#f9efe3;--sub:#f3efe9;--good:#1f7a4d;--bad:#b23a3a;color-scheme:light}html.portal header h1{display:none}html.portal header{padding-top:12px}html.pu #btnApi{display:none}</style>
 </head>
 <body>
 <header>
@@ -143,6 +154,7 @@ async function load(){
     }
   }
   unpack(j);
+  if(window.PORTAL_REGS) NF=NF.filter(e=>PORTAL_REGS.includes(e.reg)); /*PORTAL-DS: só a regional do usuário*/
   setStatus(origem.startsWith("n8n") ? "" :
     `<span class="err">n8n indisponível (${falhaApi}).</span> Mostrando a cópia salva em dados.json. Confira se o n8n está rodando e o endereço em <b>Conexão</b>.`);
   document.getElementById("meta").textContent =
