@@ -59,7 +59,7 @@ tr.rep:hover td{background:var(--accent-soft)}
 .note{color:var(--muted);font-size:12px;padding:10px 24px 24px;max-width:1100px}
 .sortind{color:var(--accent)}
 </style>
-<style>/*PORTAL-DS*/html.portal{--bg:#f6f4f1;--surface:#fff;--ink:#141414;--ink2:#4b4740;--muted:#7b756c;--line:#e6e0d8;--accent:#9a5918;--accent-soft:#f9efe3;--sub:#f3efe9;--good:#1f7a4d;--bad:#b23a3a;color-scheme:light}html.portal header h1{display:none}html.portal header{padding-top:12px}html.pu #btnApi{display:none}</style>
+<style>/*PORTAL-DS*/html.portal{--bg:#f6f4f1;--surface:#fff;--ink:#141414;--ink2:#4b4740;--muted:#7b756c;--line:#e6e0d8;--accent:#9a5918;--accent-soft:#f9efe3;--sub:#f3efe9;--good:#1f7a4d;--bad:#b23a3a;color-scheme:light}html.portal header h1{display:none}html.portal header{padding-top:12px}</style>
 <style>/*PDF*/
 .phead{display:none}
 html.pdfm body{font-size:10px}html.pdfm th,html.pdfm td{padding:3px 5px}html.pdfm th{font-size:9px}
@@ -99,11 +99,7 @@ html.pdfm body{font-size:10px}html.pdfm th,html.pdfm td{padding:3px 5px}html.pdf
   <label>&nbsp;<button id="btnExp">Expandir tudo</button></label>
   <label>&nbsp;<button id="btnCsv">Exportar CSV</button></label>
   <label>&nbsp;<button id="btnPdf">Exportar PDF</button></label>
-  <label>&nbsp;<button id="btnApi">Conexão</button></label>
   <label>&nbsp;<button id="btnReload" class="primary">Atualizar dados</button></label>
-</div>
-<div class="status" id="apiBox" hidden>
-  Endereço do webhook n8n: <input id="apiUrl" size="60"> <button id="apiSave" class="primary">Salvar e atualizar</button> <button id="apiReset">Padrão</button>
 </div>
 <div class="status" id="status"></div>
 
@@ -126,12 +122,7 @@ html.pdfm body{font-size:10px}html.pdfm th,html.pdfm td{padding:3px 5px}html.pdf
 </div>
 
 <script>
-const DADOS = "dados.json";                                   // cópia de segurança, usada se o n8n não responder
-const API_PADRAO = "http://localhost:5678/webhook/avaliacao-dados"; // fluxo "API - Dados Avaliação de Representantes"
-function getApi(){
-  const q=new URLSearchParams(location.search).get("api"); if(q) return q;
-  try{ return localStorage.getItem("apiAvaliacao") || API_PADRAO }catch(e){ return API_PADRAO }
-}
+const DADOS = "https://joseluisgottschalk.github.io/Regua/dados.json"; // gravado no GitHub pelo n8n (fluxo "API - Dados Avaliação de Representantes")
 /* formato do dados.json:
    linhas:   ["01","02",...]
    repres:   [[regional, cod_repres, nome], ...]
@@ -156,35 +147,24 @@ let state = {sortKey:"vendaAcum", sortDir:-1, open:new Set(), allOpen:false};
 
 /* ---------- carga ---------- */
 async function load(){
-  const api = getApi();
-  let j=null, origem="", falhaApi="";
-  setStatus("Buscando dados no n8n…");
+  let j=null;
+  setStatus("Buscando dados no GitHub…");
   try{
-    const r = await fetch(api, {cache:"no-store"});
+    const r = await fetch(DADOS+"?t="+Date.now(), {cache:"no-store"});
     if(!r.ok) throw new Error("HTTP "+r.status);
     j = await r.json();
     if(Array.isArray(j)) j=j[0];
-    if(!j || !Array.isArray(j.notas)) throw new Error("resposta em formato inesperado");
-    origem="n8n (ao vivo)";
+    if(!j || !Array.isArray(j.notas)) throw new Error("formato inesperado");
   }catch(e){
-    falhaApi=e.message; j=null;
-    try{
-      const r = await fetch(DADOS+"?t="+Date.now(), {cache:"no-store"});
-      if(!r.ok) throw new Error("HTTP "+r.status);
-      j = await r.json();
-      if(!j || !Array.isArray(j.notas)) throw new Error("formato inesperado");
-      origem="arquivo dados.json";
-    }catch(e2){
-      setStatus(`<span class="err">Não foi possível carregar os dados.</span> n8n: ${falhaApi}. dados.json: ${e2.message}.`);
-      return;
-    }
+    setStatus(`<span class="err">Não foi possível carregar os dados do GitHub (${e.message}).</span>`);
+    return;
   }
   unpack(j);
   if(window.PORTAL_REGS) NF=NF.filter(e=>PORTAL_REGS.includes(e.reg)); /*PORTAL-DS: só a regional do usuário*/
-  setStatus(origem.startsWith("n8n") ? "" :
-    `<span class="err">n8n indisponível (${falhaApi}).</span> Mostrando a cópia salva em dados.json. Confira se o n8n está rodando e o endereço em <b>Conexão</b>.`);
+  const dias=(Date.now()-new Date(j.gerado))/864e5;
+  setStatus(dias>2?`<span class="err">Atenção: os dados são de ${new Date(j.gerado).toLocaleDateString("pt-BR")}. Confira se a rotina do n8n está gravando no GitHub.</span>`:"");
   document.getElementById("meta").textContent =
-    `${NF.length.toLocaleString("pt-BR")} notas · fonte: ${origem} · dados de ${new Date(j.gerado).toLocaleString("pt-BR")}`;
+    `${NF.length.toLocaleString("pt-BR")} notas · dados de ${new Date(j.gerado).toLocaleString("pt-BR")}`;
   fillFilters();
   render();
 }
@@ -341,9 +321,6 @@ document.getElementById("fMes").onchange=render;
 document.getElementById("fReg").onchange=render;
 document.getElementById("fBusca").oninput=render;
 document.getElementById("btnReload").onclick=load;
-document.getElementById("btnApi").onclick=()=>{const b=document.getElementById("apiBox"); b.hidden=!b.hidden; document.getElementById("apiUrl").value=getApi()};
-document.getElementById("apiSave").onclick=()=>{try{localStorage.setItem("apiAvaliacao",T(document.getElementById("apiUrl").value))}catch(e){} document.getElementById("apiBox").hidden=true; load()};
-document.getElementById("apiReset").onclick=()=>{try{localStorage.removeItem("apiAvaliacao")}catch(e){} document.getElementById("apiUrl").value=API_PADRAO};
 document.getElementById("btnExp").onclick=e=>{state.allOpen=!state.allOpen;state.open.clear();e.target.textContent=state.allOpen?"Recolher tudo":"Expandir tudo";render()};
 document.getElementById("tbody").onclick=e=>{
   const tr=e.target.closest("tr.reg"); if(!tr)return;
